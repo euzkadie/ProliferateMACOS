@@ -3,6 +3,8 @@
 Proliferate, a free Commander simulator.
 Copyright (C) 2026 Smiles.
 
+**Modified version: Apple Silicon macOS port, December 20, 2026.** Original Proliferate by Smiles.
+
 Proliferate is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
 License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
 version (see `LICENSE`). It comes with no warranty.

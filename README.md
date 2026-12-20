@@ -1,4 +1,31 @@
-# Proliferate
+# Proliferate for Apple Silicon
+
+**Original Proliferate by Smiles.** This is an unofficial macOS port of
+[cmiles7888/Proliferate](https://github.com/cmiles7888/Proliferate), based on version 0.2.3.
+The Apple Silicon changes were made on December 20, 2026. The originals for Windows and other platforms
+are maintained upstream.
+
+## Apple Silicon (M-series Macs)
+
+Play and test Magic: The Gathering Commander decks locally against [Forge](https://github.com/Card-Forge/forge)'s AI.
+The port builds a Finder-launchable `Proliferate.app` with an ARM64 Java runtime inside. Running the app requires
+neither Rosetta nor a separate Java install. The familiar Proliferate table opens in a browser window and
+the game server runs on your Mac.
+
+**Source preview:** there is no prebuilt macOS download in this publication.
+[Build and run the app on your Mac →](docs/MACOS.md)
+
+- **Tested:** MacBook Pro M4 Pro, macOS 27.2.1. Launched from Finder's app entry point, started a match against
+  the AI, loaded the Commander precon catalog, looked up a card, and imported a deck.
+- **Scope:** Apple Silicon only. Intel Macs, older macOS versions, and multiplayer were not verified.
+  This build has no macOS auto-updater and is not notarized.
+- **Feedback:** for a Mac-specific problem, include your Mac model, macOS version, and what you did right
+  before it happened. Review logs for deck or card names before sharing.
+
+The original project overview follows. Its Windows download, multiplayer, and updater instructions
+describe the upstream app, not this macOS preview.
+
+## Proliferate upstream
 
 A free Windows desktop app for playing **Commander** (and other formats) against AI opponents, testing your decks over
 many simulated games, and playing with friends. The rules engine is [Forge](https://github.com/Card-Forge/forge)
@@ -13,7 +40,9 @@ It is free: no ads, no paid features, no account. Optional tips (Ko-fi) never un
 
 ## Download and run (Windows 10/11, 64-bit)
 
-1. Download `Proliferate-<version>-windows.zip` from the **Releases** page of this repository (about 110 MB; 210 MB unpacked).
+Windows builds are available from the [original project’s Releases](https://github.com/cmiles7888/Proliferate/releases).
+
+1. Download `Proliferate-<version>-windows.zip` from the upstream **Releases** page (about 110 MB; 210 MB unpacked).
 2. Right-click the zip > **Extract All...** into a folder you own, e.g. `Documents` or your Desktop (not
    `C:\Program Files`: the app updates itself in place and cannot do that in a read-only folder).
 3. Double-click `Proliferate.exe`. The first start reads the card database (up to a minute); later starts are faster.
@@ -51,7 +80,7 @@ host or join an online room). Everything else stays on your computer.
 
 ## Reporting bugs
 
-Open an issue on this repository's **Issues** page (there is a bug-report template). Please include what you did,
+For an upstream bug, open an issue on the original repository's **Issues** page (there is a bug-report template). Please include what you did,
 what happened, your Proliferate version (Settings) and the log file `home\logs\server.log` (after a crash and a
 restart, also `server.previous.log`; they contain your deck and card names but no personal data; remove anything you
 don't want to share). Security problems: see

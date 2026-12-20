@@ -1,14 +1,60 @@
-# Proliferate on Apple Silicon
+# Build Proliferate for Apple Silicon
 
-Open **Proliferate.app** in Finder. The launcher and embedded Java runtime are ARM64. On macOS it opens a standalone Chrome/Edge/Chromium window when available, or your default browser otherwise, and serves the game only on the local machine. Java, Maven, and Rosetta are not needed to run the bundle.
+**Original Proliferate by Smiles.** Unofficial macOS port of
+[Proliferate 0.2.3](https://github.com/cmiles7888/Proliferate), modified December 20, 2026.
 
-Your local data, decks, reports, browser profile and logs live under ~/Library/Application Support/Proliferate. The app bundle is not used as writable storage; moving the bundle does not move your decks. The bundled deck is the upstream public example, not the owner's library. The public build does not enable LAN or online rooms. Card images and optional online services use the same providers as upstream.
+## Build
 
-This local build is ad-hoc signed and **not notarized**. It has no automatic app updates: the Windows updater does not apply to a macOS bundle. A publicly distributed signed build would require a Developer ID, notarization and distribution of the corresponding GPL source. The repository's LICENSE, NOTICE and third-party notices apply; Original Proliferate by Smiles.
+You need an Apple Silicon Mac, the Xcode Command Line Tools, Git, and a
+[Temurin JDK 17 for macOS aarch64](https://adoptium.net/temurin/releases/?version=17&os=mac&arch=aarch64).
+Install the Xcode tools with `xcode-select --install` if you do not have them. The JDK is for
+**building** only. Setup downloads Maven and builds the pinned Forge revision with Proliferate's patches,
+so allow a few minutes on the first run and keep an internet connection.
 
-## Build and verify
+```bash
+git clone --branch macos-arm64 --single-branch https://github.com/euzkadie/ProliferateMACOS.git
+cd ProliferateMACOS
+export JAVA_HOME="$(/usr/libexec/java_home -v 17 -a arm64)"
+export PATH="$JAVA_HOME/bin:$PATH"
+java -version
+java bridge/Launcher.java setup
+bash tools/package-macos.sh
+open dist/macos-arm64/Proliferate.app
+```
 
-1. Use an Apple Silicon Mac, the Xcode command line tools, and a Temurin 17 ARM64 JDK. Put its Contents/Home in JAVA_HOME and its bin on PATH.
-2. From the project root, run java bridge/Launcher.java setup to build the pinned Forge revision, apply Proliferate's patches, and pack the card database.
-3. Run bash tools/package-macos.sh. The app is created in dist/macos-arm64/Proliferate.app. The optional first argument selects a fresh output folder.
-4. Run python3 tools/smoke-macos.py dist/macos-arm64/Proliferate.app. The smoke test sets a temporary data directory and independent loopback ports; it never imports or changes your personal decks.
+If you unpacked the JDK rather than installing it, point `JAVA_HOME` to its `Contents/Home`
+directory instead. To rebuild without replacing the previous app, pass a fresh directory to
+`bash tools/package-macos.sh dist/macos-arm64-test`.
+
+## Run and verify
+
+Double-click `Proliferate.app` in Finder. The bundle includes ARM64 Java and Forge, so there is
+no need for a separate Java installation or Rosetta when playing. The app opens a Chrome, Edge
+or Chromium app window if available, or opens the default browser. The game server listens
+locally; this preview is for solo play against Forge's AI. It does not use the Windows auto-updater.
+Card images and optional deck insights may use upstream online providers.
+
+Decks, reports and logs are kept under `~/Library/Application Support/Proliferate`. Moving or
+rebuilding the app does not move your decks. The only bundled example deck is the upstream
+public sample. The app is ad-hoc signed for local builds and is **not notarized**.
+
+To check a build without touching your everyday profile, use Python 3:
+
+```bash
+python3 tools/smoke-macos.py dist/macos-arm64/Proliferate.app
+codesign --verify --deep --strict dist/macos-arm64/Proliferate.app
+```
+
+The smoke test uses an isolated data directory and loopback ports. It checks startup,
+card lookup, precons and starting a local game. The first build was tested on an M4 Pro
+with macOS 27.2.1; Intel and older macOS versions have not been tested.
+
+## Credits and source
+
+- Original Proliferate: **Smiles**. Original Forge-to-web bridge: **Tyler Domingue**.
+- Rules engine and opponents: [Forge and its contributors](https://github.com/Card-Forge/forge),
+  pinned in [`engine/FORGE_COMMIT`](../engine/FORGE_COMMIT).
+- License and attribution: [GPL-3.0-or-later](../LICENSE), [NOTICE](../NOTICE.md), and
+  [third-party notices](../tools/release/THIRD-PARTY-NOTICES.txt).
+
+This is unofficial fan content and is not endorsed by Wizards of the Coast.
