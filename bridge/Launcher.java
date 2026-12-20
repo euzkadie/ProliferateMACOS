@@ -482,7 +482,7 @@ public class Launcher {
     static Path packCards() throws IOException {
         Path run = forge.resolve("forge-run");
         Path marker = run.resolve("PACKED_FROM.txt");
-        String commit = capture(List.of("git", "rev-parse", "HEAD"), forge);
+        String commit = Files.exists(forge.resolve(".git")) ? capture(List.of("git", "rev-parse", "HEAD"), forge) : FORGE_COMMIT;
         if (Files.exists(marker) && Files.readString(marker).startsWith(commit + "\n")) return run;   // already done
         System.out.println("\n== One time: packing Forge's card files into zips for a fast start (a minute or two) ...");
         long start = System.currentTimeMillis();

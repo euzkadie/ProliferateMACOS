@@ -87,10 +87,10 @@ public final class ProliferateMain {
         Path jar = Path.of(ProliferateMain.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Path appDir = jar.getParent();
         Path root = appDir.getParent();
-        Path home = root.resolve("home");
+        Path home = isMac() ? root.resolve("Resources/home") : root.resolve("home");
         int port = PORT, wsPort = WS_PORT;
         String url = "http://127.0.0.1:" + port + "/app/";
-        if (!Release.storeBuild()) Updater.recoverIfInterrupted(root);   // an app update that stopped half way is rolled back (see Updater); a Store install has none
+        if (!isMac() && !Release.storeBuild()) Updater.recoverIfInterrupted(root);   // an app update that stopped half way is rolled back (see Updater); a Store install has none
         Path docs = userFolder();   // R14 release: Documents\Proliferate (OneDrive-aware; PROLIFERATE_DOCS_DIR for tests)
         Path prefs = docs.resolve("prefs.json");   // Round 9: the page's settings mirror (see Launcherless.openAppWindow)
         Path logs = logsFolder(home);   // R14 release: home\logs, or %LOCALAPPDATA%\Proliferate\logs when the install folder is read-only
@@ -111,9 +111,11 @@ public final class ProliferateMain {
             // Something else holds the port: an older copy of Proliferate (another folder, an older version, a dev
             // server). Reusing it showed that copy's old pages and decks, so ask it to quit like its own Quit button,
             // and if it will not let go, run this install on free ports instead.
-            System.out.println("Another Proliferate is using port " + port + "; asking it to close.");
-            post("http://127.0.0.1:" + port + "/api/app/quit");
-            for (int t = 0; t < 30 && answers(url); t++) Thread.sleep(500);
+            if (!isMac()) {
+                System.out.println("Another Proliferate is using port " + port + "; asking it to close.");
+                post("http://127.0.0.1:" + port + "/api/app/quit");
+                for (int t = 0; t < 30 && answers(url); t++) Thread.sleep(500);
+            }
         }
         // R14 release: a port held by any other program (not only an HTTP server) used to make the server fail to bind
         // and end at once, silently. Both ports are checked before the start and replaced by free ones if taken.
@@ -158,7 +160,7 @@ public final class ProliferateMain {
         Path log = logs.resolve("server.log");
         rotate(log);   // R14 release: the previous start's log is kept as server.previous.log (a crash log survives a relaunch)
         lastLog = log;
-        Path forgeRun = Release.storeBuild() ? storeForgeRun(home.resolve("forge-run")) : home.resolve("forge-run");
+        Path forgeRun = isMac() ? macForgeRun(home.resolve("forge-run")) : Release.storeBuild() ? storeForgeRun(home.resolve("forge-run")) : home.resolve("forge-run");
         Process server = new ProcessBuilder(cmd).directory(forgeRun.toFile())
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
         java.util.concurrent.atomic.AtomicReference<Process> current = new java.util.concurrent.atomic.AtomicReference<>(server);
@@ -222,6 +224,7 @@ public final class ProliferateMain {
     static Path userFolder() {
         String override = env("DOCS_DIR");
         if (override != null && !override.isBlank()) return Path.of(override).toAbsolutePath();
+        if (isMac()) return Release.dataDir();
         Path classic = Path.of(System.getProperty("user.home"), "Documents");
         if (Files.isDirectory(classic.resolve("Proliferate")) || Files.isDirectory(classic.resolve("Stackwise"))) return classic.resolve("Proliferate");
         if (isWindows()) {
@@ -271,6 +274,33 @@ public final class ProliferateMain {
         }
     }
 
+    /** Keep the app bundle immutable; retain separate writable card data for each release. */
+    static Path macForgeRun(Path installed) throws IOException {
+        Path versions = Release.dataDir().resolve("forge-data");
+        Files.createDirectories(versions);
+        Path target = versions.resolve(Release.current());
+        Path complete = target.resolve("res/cardsfolder/cardsfolder.zip");
+        if (Files.isRegularFile(complete)) return target;
+        Path tmp = Files.createTempDirectory(versions, ".seed-");
+        try {
+            try (var walk = Files.walk(installed)) {
+                for (Path p : (Iterable<Path>) walk::iterator) {
+                    Path to = tmp.resolve(installed.relativize(p));
+                    if (Files.isDirectory(p)) Files.createDirectories(to);
+                    else Files.copy(p, to);
+                }
+            }
+            try {
+                Files.move(tmp, target);
+            } catch (IOException e) {
+                if (!Files.isRegularFile(complete)) throw e;
+            }
+            return target;
+        } finally {
+            deleteTree(tmp);
+        }
+    }
+
     static void deleteTree(Path p) throws IOException {
         if (!Files.exists(p)) return;
         try (var walk = Files.walk(p)) {
@@ -281,7 +311,7 @@ public final class ProliferateMain {
     /** home\logs when it can be written, else <data folder>\logs (an install in Program Files is read-only). */
     static Path logsFolder(Path home) throws IOException {
         Path own = home.resolve("logs");
-        if (writable(own)) return own;
+        if (!isMac() && writable(own)) return own;
         Path data = Release.dataDir().resolve("logs");
         Files.createDirectories(data);
         return data;
@@ -527,6 +557,7 @@ public final class ProliferateMain {
         }
     }
 
+    static boolean isMac() { return System.getProperty("os.name").startsWith("Mac"); }
     static boolean isWindows() { return System.getProperty("os.name").toLowerCase().contains("win"); }
 
     /**
@@ -554,6 +585,13 @@ public final class ProliferateMain {
                     if (base != null) browsers.add(base + "/Google/Chrome/Application/chrome.exe");
                 }
             }
+            if (isMac()) {
+                for (String base : List.of("/Applications", Path.of(System.getProperty("user.home"), "Applications").toString())) {
+                    browsers.add(base + "/Google Chrome.app/Contents/MacOS/Google Chrome");
+                    browsers.add(base + "/Microsoft Edge.app/Contents/MacOS/Microsoft Edge");
+                    browsers.add(base + "/Chromium.app/Contents/MacOS/Chromium");
+                }
+            }
             List<String> flags = windowFlags(url, prefsFile);
             for (String b : browsers) {
                 if (new File(b).exists()) {
@@ -570,6 +608,10 @@ public final class ProliferateMain {
                 }
             }
             try {
+                if (isMac()) {
+                    new ProcessBuilder("/usr/bin/open", url).start();
+                    return null;
+                }
                 java.awt.Desktop.getDesktop().browse(URI.create(url));
             } catch (Exception e) {
                 System.err.println("Open " + url + " in your browser.");
@@ -598,6 +640,7 @@ public final class ProliferateMain {
 
         /** The app profile's lockfile when the window uses the app's own profile (see windowFlags), else null. */
         static Path ownProfileLock() {
+            if (isMac()) return null;
             Path profile = windowProfile();
             return profile != null && env("SHARED_PROFILE") == null ? profile.resolve("lockfile") : null;
         }
@@ -608,6 +651,7 @@ public final class ProliferateMain {
             if (own != null && !own.isBlank()) return Path.of(own).toAbsolutePath();
             String data = System.getenv("PROLIFERATE_DATA_DIR");
             if (data != null && !data.isBlank()) return Path.of(data, "window-profile").toAbsolutePath();
+            if (isMac()) return Release.dataDir().resolve("window-profile");
             String local = System.getenv("LOCALAPPDATA");
             return local == null || local.isBlank() ? null : Path.of(local, "Proliferate", "window-profile");
         }

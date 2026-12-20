@@ -244,6 +244,7 @@ public final class Release {
     static Path dataDir() {
         String d = System.getProperty("proliferate.data", System.getenv("PROLIFERATE_DATA_DIR"));
         if (d != null && !d.isBlank()) return Path.of(d).toAbsolutePath();
+        if (System.getProperty("os.name").startsWith("Mac")) return Path.of(System.getProperty("user.home"), "Library", "Application Support", "Proliferate");
         String local = System.getenv("LOCALAPPDATA");
         if (local != null && !local.isBlank()) return Path.of(local, "Proliferate");
         return Path.of(System.getProperty("user.home"), ".proliferate");

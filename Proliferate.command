@@ -2,7 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="/opt/homebrew/bin:$PATH"
-for home in "${JAVA_HOME:-}" /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home "$(/usr/libexec/java_home -v 17 -a arm64 2>/dev/null || true)"; do
+if [[ $# -eq 0 && -x "$PWD/dist/macos-arm64/Proliferate.app/Contents/MacOS/Proliferate" ]]; then
+    exec /usr/bin/open "$PWD/dist/macos-arm64/Proliferate.app"
+fi
+project_jdk="$(cat "$PWD/dist/.build-macos/java-home.txt" 2>/dev/null || true)"
+for home in "${JAVA_HOME:-}" "$project_jdk" /opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home "$(/usr/libexec/java_home -v 17 -a arm64 2>/dev/null || true)"; do
     [[ -x "$home/bin/javac" ]] || continue
     properties=$("$home/bin/java" -XshowSettings:properties -version 2>&1) || continue
     if grep -Eq 'os.arch = (aarch64|arm64)$' <<<"$properties" && grep -q 'java.specification.version = 17$' <<<"$properties"; then
