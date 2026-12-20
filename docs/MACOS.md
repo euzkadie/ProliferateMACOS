@@ -49,6 +49,14 @@ The smoke test uses an isolated data directory and loopback ports. It checks sta
 card lookup, precons and starting a local game. The first build was tested on an M4 Pro
 with macOS 27.2.1; Intel and older macOS versions have not been tested.
 
+## Import a TOLARIA deck
+
+In TOLARIA STOCKADE, choose **Export CSV** on a saved deck. In Proliferate, go to
+**Deck Library → Import list → Open deck file…** and select that CSV. Review the
+deck in **Open in Deck Lab** or choose **Save to library** to keep it as a normal
+Proliferate deck. The import reads the file locally and preserves card quantities,
+commander(s), and sideboard. Use one deck per CSV.
+
 ## Credits and source
 
 - Original Proliferate: **Smiles**. Original Forge-to-web bridge: **Tyler Domingue**.

@@ -1,5 +1,6 @@
 // Proliferate: Deck Library. Your deck files, new deck, import by pasting, open in the Deck Lab. Copyright (C) 2026 Smiles; see NOTICE.md. GPL-3.0-or-later.
 import { api, decks } from '../common/api.js';
+import { parseTolariaCsv } from '../common/tolaria-csv.js';
 import { saveDraft } from '../common/store.js';
 import { esc, icon, toast, deckTitle, isDeckFile, dialog, confirmDialog, errorNotice } from '../common/ui.js';   // R14 final: + confirmDialog
 import { saveDeckFlow, deckMeta, fillDeckMeta, cleanDeckName } from '../common/decksave.js';   // R15 screens-firstrun: + cleanDeckName
@@ -68,7 +69,7 @@ export async function render(view, params) {
     const grid = $('#grid');
     if (!files.length) {
       grid.innerHTML = `<div class="panel empty" style="grid-column:1/-1">${icon('decks', 'lg')}<h3>No decks yet</h3>
-        <p>Import a list from Moxfield, Archidekt, Arena or MTGO — or start from scratch.</p></div>`;
+        <p>Import a TOLARIA CSV or a list from Moxfield, Archidekt, Arena or MTGO — or start from scratch.</p></div>`;
       // R17 screens: no extra dashed "Import a list" tile under this panel (a second, smaller box saying the same;
       // Import list and New deck sit right above it)
       return;
@@ -79,7 +80,7 @@ export async function render(view, params) {
     }
     keepTiles(grid, shown, tile, [newTile()]);
   }
-  const newTile = () => newDeckTile('Import a list', 'Paste any export', () => importFlow());
+  const newTile = () => newDeckTile('Import a list', 'Open a file or paste a list', () => importFlow());
   const tile = f => deckTile(f, { onOpen: d => openInLab({ file: d.file, name: d.name }) });
   $('#q').oninput = draw;
   draw();
@@ -118,16 +119,16 @@ async function importFlow(pre = null) {
   const r = await dialog({
     title: 'Import a deck list',
     wide: true,
-    body: `<p>Paste an export from Moxfield, Archidekt, Arena, MTGO, TappedOut or Deckstats, or a plain list with one card per line. Set codes, categories and foil markers are fine; anything unclear is pointed out in the Deck Lab.</p>
+    body: `<p>Open a TOLARIA CSV or paste a list from Moxfield, Archidekt, Arena, MTGO, TappedOut or Deckstats. You can review the cards in the Deck Lab.</p>
       <div class="row" style="margin:6px 0 12px">
         <label class="field" style="flex:1">Deck name<input type="text" name="name" value="" placeholder="Leave empty to name it after its commander" autocomplete="off"></label>
         <label class="field">Format<select name="format"><option value="commander">Commander</option><option value="constructed">Constructed</option></select></label>
       </div>
       <textarea name="text" rows="14" style="max-height: calc(34vh / var(--a11y-zoom, 1))" spellcheck="false" aria-label="Deck list" placeholder="1 Sol Ring\n1 Command Tower\n..."></textarea>
-      <div class="m-only m-file-row"><label class="btn sm">${icon('import', 'sm')} Open a deck file…<input type="file" name="file" accept=".txt,.dck,.dec,text/plain" hidden></label><span class="small dim">or paste the list above</span></div>`,
+      <div class="row m-file-row"><button type="button" class="btn sm" data-open-file>${icon('import', 'sm')} Open deck file…</button><input type="file" name="file" accept=".csv,.txt,.dck,.dec,.dek,text/csv,text/plain" hidden><span class="small dim" role="status">TOLARIA CSV or text deck</span></div>`,
     buttons: [{ label: 'Cancel', value: null }, { label: 'Save to library', value: 'save' }, { label: 'Open in Deck Lab', value: 'lab', kind: 'primary' }],
     // R14 final: Esc used to close the dialog and throw a pasted list away: with a list in the box, ask first
-    onOpen: d => { mobileImport(d, pre);
+    onOpen: d => { prepareImport(d, pre);
       const askDiscard = async e => {
         if (!d.querySelector('[name=text]').value.trim()) return;
         e.preventDefault();
@@ -168,21 +169,38 @@ async function importFlow(pre = null) {
   location.hash = labHash;
 }
 
-/** R21 mscreens: phone extras of the import dialog: a shared list filled in, a deck file read from the phone's storage. */
-function mobileImport(d, pre) {
+/** Fill a shared list, or read a file locally without uploading the CSV anywhere. */
+function prepareImport(d, pre) {
   const ta = d.querySelector('[name=text]'), nm = d.querySelector('[name=name]');
-  // R23 shell2: the half-width name box on a phone showed "Leave empty to name it after i"
-  if (document.documentElement.classList.contains('phone')) nm.placeholder = document.documentElement.classList.contains('landscape') ? 'Deck name (optional)' : 'Optional';   // R30 screens (M5): on its side the label is hidden
-  if (pre) { ta.value = pre.text || ''; if (pre.name) nm.value = cleanDeckName(String(pre.name).replace(/\.(txt|dck|dec)$/i, '')); }
-  const file = d.querySelector('[name=file]');
-  if (file) file.addEventListener('change', () => {
-    const f = file.files && file.files[0];
+  const fmt = d.querySelector('[name=format]'), file = d.querySelector('[name=file]');
+  const status = d.querySelector('[role=status]');
+  const basename = name => cleanDeckName(String(name).replace(/\.(csv|txt|dck|dec|dek)$/i, ''));
+  let generatedName = '', revision = 0, chosenFormat = false;
+  if (document.documentElement.classList.contains('phone')) nm.placeholder = 'Deck name (optional)';
+  if (pre) { ta.value = pre.text || ''; if (pre.name) nm.value = basename(pre.name); }
+  fmt.addEventListener('change', () => { chosenFormat = true; });
+  ta.addEventListener('input', () => { revision++; status.textContent = 'TOLARIA CSV or text deck'; });
+  d.querySelector('[data-open-file]').onclick = () => file.click();
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
     if (!f) return;
-    if (f.size > 2e6) { toast('That file is too big for a deck list.', 'bad'); return; }
-    const r = new FileReader();
-    r.onload = () => { ta.value = String(r.result || ''); if (!nm.value.trim()) nm.value = cleanDeckName(f.name.replace(/\.(txt|dck|dec)$/i, '')); };
-    r.onerror = () => toast('Could not read that file.', 'bad');
-    r.readAsText(f);
+    file.value = ''; // let the same corrected file be selected again
+    const current = ++revision;
+    try {
+      if (f.size > 2e6) throw new Error('That file is too big for a deck list.');
+      const source = await f.text();
+      if (!d.open || current !== revision) return;
+      const csv = /\.csv$/i.test(f.name) ? parseTolariaCsv(source) : null;
+      if (!(csv?.text ?? source).trim()) throw new Error('That deck file is empty.');
+      ta.value = csv?.text ?? source;
+      if (!nm.value.trim() || nm.value === generatedName) nm.value = generatedName = basename(csv?.name ?? f.name);
+      if (!chosenFormat) fmt.value = csv && !csv.hasCommander ? 'constructed' : 'commander';
+      status.textContent = csv ? `${csv.total} cards loaded from TOLARIA` : 'Deck file loaded';
+    } catch (e) {
+      if (!d.open || current !== revision) return;
+      status.textContent = e.message || 'Could not read that file.';
+      toast(status.textContent, 'bad');
+    }
   });
 }
 
